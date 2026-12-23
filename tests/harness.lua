@@ -58,7 +58,8 @@ end
 -- before ADDON_LOADED (make buttons that exist "before us").
 -- opts.suite: a fake Glass UI (WoW.FakeGlassUI's options, or true), loaded
 -- before us as OptionalDeps makes it, and returned second; opts.glassUI: a
--- GlassUI of your own. opts.loaded(): runs between ADDON_LOADED and
+-- GlassUI of your own. opts.reload: the world entry of a /reload, not of a
+-- login. opts.loaded(): runs between ADDON_LOADED and
 -- PLAYER_LOGIN (another addon's login code may run before ours).
 function loadAddon(opts)
     opts = opts or {}
@@ -91,7 +92,7 @@ function loadAddon(opts)
     WoW.fire("PLAYER_LOGIN")
     -- Blizzard's bulk compartment registration, then PLAYER_ENTERING_WORLD.
     if opts.tocAddons then WoW.RegisterTocAddons(opts.tocAddons) end
-    WoW.fire("PLAYER_ENTERING_WORLD", true, false)
+    WoW.fire("PLAYER_ENTERING_WORLD", not opts.reload, opts.reload == true)
     WoW.flushTimers(0)
     return GlassMiniMapBar, fakeUI
 end

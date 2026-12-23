@@ -9,16 +9,25 @@
     The glass material is the embedded LibGlass-1.0. The packager fetches it
     into Libs\LibGlass-1.0 (.pkgmeta externals); for a dev copy this script
     hands that job to the LibGlass checkout's own deploy.ps1, which checks the
-    checkout, copies only the shipped files and prints its commit. The checkout
-    is $env:LIBGLASS, else ..\LibGlass.
+    checkout, copies only the shipped files and prints its commit.
+
+    Which checkout (#61): LibGlass at its .pkgmeta pin, what the release ships.
+    The shared Use-LibAt.ps1 -Pin -KeepSet makes a clean cached copy at the pin
+    and prints its commit; with -PassThru it sets nothing in the session. A set
+    $env:LIBGLASS wins, so Use-LibAt.ps1 -Lib LibGlass -PR <n> -Deploy deploys
+    that pull request. If the pin can't be resolved, nothing is deployed.
+    -SiblingLibs skips the pin, to try local library work: $env:LIBGLASS, else
+    ..\LibGlass, on whatever branch it is.
 
     Usage:
         pwsh Tools/deploy.ps1
+        pwsh Tools/deploy.ps1 -SiblingLibs  # with $env:LIBGLASS, else ..\LibGlass, as it is
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_forever_\Interface\AddOns"
 #>
 
 param(
-    [string]$AddOnsPath = "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns"
+    [string]$AddOnsPath = "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns",
+    [switch]$SiblingLibs
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,7 +37,36 @@ if (-not (Test-Path $AddOnsPath)) { Write-Error "AddOns path not found: $AddOnsP
 # absolute; a relative path never matched and the sweep deleted fresh copies).
 $AddOnsPath = (Resolve-Path -LiteralPath $AddOnsPath).Path
 
-$LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
+# LibGlass at its pin, or the deploy stops here: never a silent sibling.
+function Get-LibGlass {
+    if ($SiblingLibs) {
+        # A variable left by an earlier Use-LibAt call would win unnoticed: say so.
+        if ($env:LIBGLASS) {
+            Write-Host "-SiblingLibs: `$env:LIBGLASS is set, so it is used, not ..\LibGlass: $env:LIBGLASS" -ForegroundColor Yellow
+            return $env:LIBGLASS
+        }
+        $sibling = Join-Path (Split-Path -Parent $RepoRoot) "LibGlass"
+        Write-Host "-SiblingLibs: LibGlass as it is in $sibling" -ForegroundColor Cyan
+        return $sibling
+    }
+    $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
+    Write-Host "LibGlass at its .pkgmeta pin (-SiblingLibs for ..\LibGlass):" -ForegroundColor Cyan
+    $libs = $null
+    try {
+        $global:LASTEXITCODE = 0
+        $libs = & $useLibAt -Repo $RepoRoot -Pin -KeepSet -PassThru |
+            Where-Object { $_ -is [Collections.IDictionary] } | Select-Object -Last 1
+        if ($LASTEXITCODE -ne 0) { $libs = $null }
+    } catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+    }
+    if (-not ($libs -and $libs["LIBGLASS"])) {
+        Write-Error "LibGlass's pin could not be resolved by $useLibAt; nothing was deployed (-SiblingLibs deploys ..\LibGlass)"
+        exit 1
+    }
+    return $libs["LIBGLASS"]
+}
+$LibGlass = Get-LibGlass
 if (-not (Test-Path -LiteralPath (Join-Path $LibGlass "Tools\deploy.ps1"))) {
     Write-Error "LibGlass checkout not found at $LibGlass (clone github.com/Spotnick2/LibGlass there, or set `$env:LIBGLASS)"
     exit 1

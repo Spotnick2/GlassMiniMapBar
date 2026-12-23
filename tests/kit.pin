@@ -1,5 +1,5 @@
 # WowTestKit for these tests: the commit, and the client build to test against.
-# build stays 71037 with MEASURED_ON_BUILD (Compat.lua): a newer build is a re-measure in game first.
-sha=85f5593879fd029fcabbc880bf38d788d3ed1bbb
+# build= is only the kit's data to test against. It moves at an Interface bump, or for a name that needs a newer build's data (#59).
+sha=44042d5166f22e655da3b3b9005875e64150d313
 build=71037
 api=2

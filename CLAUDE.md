@@ -56,10 +56,8 @@ The TOC has `## OptionalDeps: GlassUI`, so Glass UI loads first when it's enable
   throws and refusals), `W` (the real widget methods, see Collector), `IsBlizzardGlobal`
   (`issecurevariable`, *unmeasured*, reported by `/gmb scan` only), the Settings calls, and
   `MouseOverMenu` (UIDropDownMenu lists, LibUIDropDownMenu lists, the Retail `Menu` manager).
-  `MEASURED_ON_BUILD` lives here. On any other build, a **development copy** (`dev` from deploy,
-  or the raw `@project-version@`) says so once per new build (`db.seenBuild`); a release never
-  does (players gain nothing from it, and the TOC's Interface is what flags an addon out of date). Bump it only
-  after re-measuring in game: bumping silences the only reminder.
+  No build is recorded or announced (#59): the client flags an outdated Interface by itself, and
+  `LoadDB` drops the `seenBuild` an older version saved.
 - **`Glass.lua`**: `GlassMiniMapBar.BuildGlass(preset)` makes this addon's instance of the
   material, **once, at `ADDON_LOADED`** (after Glass UI's answer), so **nothing may read
   `GlassMiniMapBar.Glass` at file scope**: `Bar.lua` and `Orb.lua` read it at call time. Presets:
@@ -168,8 +166,10 @@ texture names only grow; instances; upgrade rules).
 - **How it's embedded:** `.pkgmeta` externals put it in `Libs\LibGlass-1.0\` (the only supported
   path: `MEDIA` is derived from it), and the TOC loads its XML first. Only `Libs/LibGlass-1.0/` is
   gitignored (the other four libs are vendored). A dev copy comes from the LibGlass checkout
-  (`$env:LIBGLASS`, default `..\LibGlass`) through its own `Tools\deploy.ps1`, which
-  `Tools\deploy.ps1` here calls first. The tests load the same checkout and fail loudly without it.
+  through its own `Tools\deploy.ps1`, which `Tools\deploy.ps1` here calls first. The deploy takes
+  LibGlass at its `.pkgmeta` pin (the shared `Use-LibAt.ps1`), or stops. `-SiblingLibs` takes
+  `..\LibGlass` as it is. A set `$env:LIBGLASS` wins over both. The tests load `$env:LIBGLASS`, else `..\LibGlass`,
+  and fail loudly without it.
 - **The pin:** `.pkgmeta` pins a tag, **never `tag: latest`**. Bump it only in a release made
   anyway: players get library fixes earlier through whichever glass addon ships the newest copy
   (LibStub runs that one). CI reads the pin from `.pkgmeta` (`tests/fetch_libglass.sh`), tests
@@ -194,7 +194,8 @@ HidingBar's `-Vanilla.lua` and `-TBC.lua` files.
 - `C:\Projects\WoW\References\Docs\PORTING-TBC-TO-FOREVER.md` holds the canonical addon-agnostic field
   notes, measured on the live client. Treat them as fact. Other sessions edit this file, so
   write new addon-agnostic findings there, not into a copy here.
-- `C:\Projects\WoW\References\Forever\api\forever-api-1.60.1.71037.md` is the full API dump: functions, events,
+- `C:\Projects\WoW\References\Forever\api\forever-api-<version>.<build>.md`, the highest build, is
+  the full API dump: functions, events,
   **widget methods** (the only list of those) and the `_G` walk. It proves a name exists, not
   that it works.
 - In game: `/api search <name>`.
@@ -241,12 +242,14 @@ There's no build system. The Lua 5.1 toolchain is at `C:\Program Files (x86)\Lua
 ```powershell
 pwsh tests\run.ps1                                                    # luac -p on the TOC's .lua files + every tests\test_*.lua
 & 'C:\Program Files (x86)\Lua\5.1\lua.exe' tests\test_collector.lua  # one test, run from the repo root
-pwsh Tools\deploy.ps1                                                 # -> AddOns\GlassMiniMapBar (LibGlass, TOC files, Libs, Media)
+pwsh Tools\deploy.ps1                                                 # -> AddOns\GlassMiniMapBar (LibGlass at its pin, TOC files, Libs, Media)
+pwsh Tools\deploy.ps1 -SiblingLibs                                    # ...with ..\LibGlass as it is (unless $env:LIBGLASS is set)
 python Tools\make_orb_textures.py                                     # regenerate Media\orb_*.tga (needs the LibGlass checkout)
 bash tests/fetch_libglass.sh <new-dir>                                # clone LibGlass at the .pkgmeta pin (then $env:LIBGLASS=<new-dir>)
 ```
 
-All of these find LibGlass at `$env:LIBGLASS`, else `..\LibGlass`.
+The tests and the texture script find LibGlass at `$env:LIBGLASS`, else `..\LibGlass`. To test at the
+pin: `pwsh C:\Projects\WoW\References\Tools\Use-LibAt.ps1 -Repo . -Pin -Run 'pwsh -NoProfile -File tests/run.ps1'`.
 
 - Default AddOns path: `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`
   (`-AddOnsPath` to override).
@@ -268,6 +271,15 @@ All of these find LibGlass at `$env:LIBGLASS`, else `..\LibGlass`.
 - Keep a `_test` seam table at the bottom of a file to expose internals to tests. Don't promote
   internals to globals.
 
+## At an Interface bump
+
+A new build with the same Interface needs nothing here, unless an `[upstream]` issue names an API
+this addon uses (root `CLAUDE.md`). A new `## Interface:` is the full check:
+1. The TOC's `## Interface:`, and `tests\kit.pin` to that build's data. Run the tests.
+2. In game: `/gmb scan` lists the owner's buttons and no Blizzard child of the minimap (item 1 of
+   "Unmeasured, check in game first").
+3. In game: the bar's glass, the orb on the buttons, the layout and the AddOns compartment.
+
 ## Testing
 
 The test scaffolding is WowTestKit (`C:\Projects\WoW\WowTestKit`; its README is the reference)
@@ -287,7 +299,8 @@ compartment, the fake libraries and Glass UI, driven through `WoW`), `tests\harn
 - The widget metatable's `__index` must be a real method **table** (not a function), because the
   addon calls `getmetatable(CreateFrame("Frame")).__index.SetPoint(btn, ...)`. The kit's is one
   since API 2 (WowTestKit #7), so the stub no longer wraps it.
-- The pin's `build` stays `MEASURED_ON_BUILD`'s (71037): a newer one is a re-measure in game first.
+- The pin's `build` is only the kit's data to test against. It moves at an Interface bump, or for
+  a name that needs a newer build's data.
 - `loadAddon` loads the TOC the client's way: the LibGlass XML's scripts from the checkout (the
   real LibStub included, fresh each session), then the addon files. The vendored `Libs\` aren't
   loaded: `WoW.installFakeLibs` registers a fake LibDataBroker and a fake LibDBIcon
