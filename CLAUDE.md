@@ -167,8 +167,8 @@ texture names only grow; instances; upgrade rules).
   path: `MEDIA` is derived from it), and the TOC loads its XML first. Only `Libs/LibGlass-1.0/` is
   gitignored (the other four libs are vendored). A dev copy comes from the LibGlass checkout
   through its own `Tools\deploy.ps1`, which `Tools\deploy.ps1` here calls first. The deploy takes
-  LibGlass at its `.pkgmeta` pin (the shared `Use-LibAt.ps1`), or stops; `$env:LIBGLASS` wins, and
-  `-SiblingLibs` takes `..\LibGlass` as it is. The tests load `$env:LIBGLASS`, else `..\LibGlass`,
+  LibGlass at its `.pkgmeta` pin (the shared `Use-LibAt.ps1`), or stops. `-SiblingLibs` takes
+  `..\LibGlass` as it is. A set `$env:LIBGLASS` wins over both. The tests load `$env:LIBGLASS`, else `..\LibGlass`,
   and fail loudly without it.
 - **The pin:** `.pkgmeta` pins a tag, **never `tag: latest`**. Bump it only in a release made
   anyway: players get library fixes earlier through whichever glass addon ships the newest copy
@@ -243,7 +243,7 @@ There's no build system. The Lua 5.1 toolchain is at `C:\Program Files (x86)\Lua
 pwsh tests\run.ps1                                                    # luac -p on the TOC's .lua files + every tests\test_*.lua
 & 'C:\Program Files (x86)\Lua\5.1\lua.exe' tests\test_collector.lua  # one test, run from the repo root
 pwsh Tools\deploy.ps1                                                 # -> AddOns\GlassMiniMapBar (LibGlass at its pin, TOC files, Libs, Media)
-pwsh Tools\deploy.ps1 -SiblingLibs                                    # ...with ..\LibGlass as it is
+pwsh Tools\deploy.ps1 -SiblingLibs                                    # ...with ..\LibGlass as it is (unless $env:LIBGLASS is set)
 python Tools\make_orb_textures.py                                     # regenerate Media\orb_*.tga (needs the LibGlass checkout)
 bash tests/fetch_libglass.sh <new-dir>                                # clone LibGlass at the .pkgmeta pin (then $env:LIBGLASS=<new-dir>)
 ```

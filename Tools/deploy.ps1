@@ -21,7 +21,7 @@
 
     Usage:
         pwsh Tools/deploy.ps1
-        pwsh Tools/deploy.ps1 -SiblingLibs  # with ..\LibGlass as it is
+        pwsh Tools/deploy.ps1 -SiblingLibs  # with $env:LIBGLASS, else ..\LibGlass, as it is
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_forever_\Interface\AddOns"
 #>
 
@@ -40,8 +40,14 @@ $AddOnsPath = (Resolve-Path -LiteralPath $AddOnsPath).Path
 # LibGlass at its pin, or the deploy stops here: never a silent sibling.
 function Get-LibGlass {
     if ($SiblingLibs) {
-        if ($env:LIBGLASS) { return $env:LIBGLASS }
-        return Join-Path (Split-Path -Parent $RepoRoot) "LibGlass"
+        # A variable left by an earlier Use-LibAt call would win unnoticed: say so.
+        if ($env:LIBGLASS) {
+            Write-Host "-SiblingLibs: `$env:LIBGLASS is set, so it is used, not ..\LibGlass: $env:LIBGLASS" -ForegroundColor Yellow
+            return $env:LIBGLASS
+        }
+        $sibling = Join-Path (Split-Path -Parent $RepoRoot) "LibGlass"
+        Write-Host "-SiblingLibs: LibGlass as it is in $sibling" -ForegroundColor Cyan
+        return $sibling
     }
     $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
     Write-Host "LibGlass at its .pkgmeta pin (-SiblingLibs for ..\LibGlass):" -ForegroundColor Cyan
