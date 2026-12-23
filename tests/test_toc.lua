@@ -1,4 +1,4 @@
--- The manifest, the pinned build, and the media the material names.
+-- The manifest, a silent login on any client build, and the media the material names.
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
@@ -23,27 +23,29 @@ for _, f in ipairs(tocFiles(true)) do
     check(not token, f .. " holds no packager token (found " .. tostring(token) .. ")")
 end
 
-loadAddon()
-eq(GlassMiniMapBar.MEASURED_ON_BUILD, "1.60.1.71037", "MEASURED_ON_BUILD")
-
--- The build notice: a development copy on another build speaks once per
--- build; a release never does.
-local function notice(build, version, saved)
-    WoW.build, WoW.version = build, version
-    loadAddon({ db = saved })
-    WoW.build, WoW.version = "71037", "v1.0.0"
-    return table.concat(WoW.chat, "\n"):find("new client build", 1, true) ~= nil
+-- No login says anything about the client's build, or anything at all, on a
+-- build nothing here names (#59): a deployed copy, an unpackaged checkout and a
+-- release, at a login and at a /reload, through the late rescans and a zone
+-- change. The build an older version saved goes, and none is saved again.
+for _, version in ipairs({ "dev", "@project-version@", "v1.0.0" }) do
+    for _, reload in ipairs({ false, true }) do
+        local what = version .. (reload and " at a /reload" or " at a login")
+        WoW.build, WoW.version = "99999", version
+        local saved = { seenBuild = "1.60.1.70205" }
+        loadAddon({ db = saved, reload = reload })
+        WoW.step(11)   -- past the last rescan (10 s)
+        WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+        WoW.flushTimers(0)
+        eq(table.concat(WoW.chat, "\n"), "", what .. ": the chat stays empty")
+        eq(GlassMiniMapBarDB, saved, what .. ": the saved table is the one loaded")
+        eq(saved.seenBuild, nil, what .. ": the saved build is gone")
+        for k, v in pairs(saved) do
+            check(not tostring(v):find("99999", 1, true), what .. ": no build saved in " .. tostring(k))
+        end
+    end
 end
-local saved = {}
-check(notice("70205", "dev", saved), "a deployed dev copy on a new build says so")
-eq(saved.seenBuild, "1.60.1.70205", "and remembers the build it announced")
-check(not notice("70205", "dev", saved), "but only once: the next login keeps quiet")
-check(notice("70300", "dev", saved), "until the build changes again")
-check(notice("70205", "@project-version@", {}), "an unpackaged checkout on a new build says so")
-local release = {}
-check(not notice("70205", "v1.0.0", release), "a release on a new build keeps quiet")
-eq(release.seenBuild, nil, "and records nothing, so a later dev copy still hears it")
-check(not notice("71037", "dev", {}), "a dev copy on the measured build keeps quiet")
+WoW.build, WoW.version = "71037", "v1.0.0"
+loadAddon()
 
 -- Every texture the material names ships with the library (Libs\LibGlass-1.0\Media
 -- in the package; the checkout's Media/ here). Ours (the orb) are in Media/.

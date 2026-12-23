@@ -18,7 +18,6 @@
 --   material   "clean" | "classic": the glass, applied at /reload; absent = Pearl,
 --              the default (saved only when it differs). Kept but unused while
 --              following Glass UI (Suite.lua)
---   seenBuild  the client build a development copy last announced
 
 GlassMiniMapBar = GlassMiniMapBar or {}
 local ADDON = ...
@@ -54,7 +53,7 @@ function GlassMiniMapBar.LoadDB(saved)
     if not Bar.ARROWS[db.direction] and db.direction ~= "auto" then db.direction = "auto" end
     for k in pairs(GlassMiniMapBar.LIMITS) do db[k] = clamp(k, db[k]) end
     if type(db.last) ~= "table" or type(db.last.name) ~= "string" then db.last = nil end
-    if type(db.seenBuild) ~= "string" then db.seenBuild = nil end
+    db.seenBuild = nil   -- the build notice of v1.3.0 and earlier (#59)
     if not GlassMiniMapBar.IsMaterial(db.material) or db.material == GlassMiniMapBar.DEFAULT_MATERIAL then
         db.material = nil
     end
@@ -178,15 +177,6 @@ events:SetScript("OnEvent", function(self, event, arg)
         -- Our ADDON_LOADED failed before the glass: build it now (one answer per session).
         if not GlassMiniMapBar.Glass then API.Try("suite", GlassMiniMapBar.Suite.Start) end
         API.Try("start", start)
-        -- Once per new client build, in a development copy only: time to
-        -- re-measure, then bump MEASURED_ON_BUILD (which silences it for good).
-        local build = API.ClientBuild()
-        if build ~= GlassMiniMapBar.MEASURED_ON_BUILD and build ~= db.seenBuild
-            and API.IsDevelopmentCopy() then
-            db.seenBuild = build
-            API.Print("new client build " .. build .. " (measured on "
-                .. GlassMiniMapBar.MEASURED_ON_BUILD .. "): re-measure, then bump MEASURED_ON_BUILD.")
-        end
     elseif event == "PLAYER_ENTERING_WORLD" then
         -- Glass UI's class body: the class colour may have been unreadable before.
         if GlassMiniMapBar.Suite.Applying() then API.Try("paint", Bar.Paint) end

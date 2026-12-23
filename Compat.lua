@@ -6,12 +6,6 @@ GlassMiniMapBar = GlassMiniMapBar or {}
 local API = {}
 GlassMiniMapBar.API = API
 
--- The build the notes this addon relies on were measured on. Bump only after
--- re-measuring in game; tests/test_toc.lua pins the same literal. Until then a
--- development copy says so at login (API.IsDevelopmentCopy); a release keeps
--- quiet.
-GlassMiniMapBar.MEASURED_ON_BUILD = "1.60.1.71037"
-
 function API.Print(msg)
     print("|cff7fd4ffGlassMiniMapBar|r " .. msg)
 end
@@ -50,25 +44,6 @@ function API.ClassColor()
     local r, g, b = API.Plain(c.r), API.Plain(c.g), API.Plain(c.b)
     if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return nil end
     return r, g, b
-end
-
-function API.ClientBuild()
-    local version, build = GetBuildInfo()
-    return tostring(version) .. "." .. tostring(build)
-end
-
--- The build notice is for whoever re-measures, not for players: a release
--- that still runs on a newer client gains nothing from being told it was
--- measured on an older one, and what flags an addon out of date is the TOC's
--- Interface number. So only a development copy speaks: `dev` from
--- Tools/deploy.ps1, or the raw packager token of an unpackaged checkout.
--- The token is assembled, never written whole: the packager replaces it in
--- every file, and v1.0.1 shipped `version == "v1.0.1"` here, so each release
--- took itself for a development copy.
-local VERSION_TOKEN = "@" .. "project-version" .. "@"
-function API.IsDevelopmentCopy()
-    local version = C_AddOns.GetAddOnMetadata("GlassMiniMapBar", "Version")
-    return version == "dev" or version == VERSION_TOKEN
 end
 
 -- The one failure recorder: key -> first error, read by /gmb failures.
